@@ -18,8 +18,6 @@ public class ViewCards {
 	JButton cardButton;
 	JButton choose;
 	List<Card> deck;
-	FileReader fileReader;
-	Scanner scanner;
 	int index = -1;
 
 	public ViewCards() {
@@ -28,7 +26,7 @@ public class ViewCards {
 		fileChooser.setCurrentDirectory(workingDirectory);
 		fileChooser.setFileFilter(new JavaFileFilter());
 		JFrame frame = new JFrame("Flash Cards");
-		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		frame.setSize(500, 300);
 		middleButton = new JButton("Please select a deck");
 		middleButton.addActionListener(ae -> {
@@ -49,7 +47,15 @@ public class ViewCards {
 		frame.add(next, BorderLayout.EAST);
 		frame.add(previous, BorderLayout.WEST);
 		frame.add(choose, BorderLayout.NORTH);
-		frame.add(cardButton, BorderLayout.SOUTH);
+		JPanel southPanel = new JPanel();
+		southPanel.add(cardButton);
+		JButton back = new JButton("Back");
+		back.addActionListener(ae -> {
+			frame.dispose();
+			Flashcards.main(null);
+		});
+		southPanel.add(back);
+		frame.add(southPanel, BorderLayout.SOUTH);
 
 		KeyListener hotkeyListener = new KeyListener() {
 			@Override
@@ -90,27 +96,25 @@ public class ViewCards {
 	private void chooseCardSet() {
 		int result = fileChooser.showOpenDialog(null);
 		if (result == JFileChooser.APPROVE_OPTION) {
-			try {
-				fileReader = new FileReader(fileChooser.getSelectedFile().getName());
-			} catch (FileNotFoundException e) {
+			try (Scanner scanner = new Scanner(new FileReader(fileChooser.getSelectedFile()))) {
+				int numCards = scanner.nextInt();
+				scanner.nextLine();
+				deck = new ArrayList<>(numCards);
+				for (int x = 0; x < numCards; x++) {
+					Card card = new Card();
+					card.setFront(scanner.nextLine());
+					card.setBack(scanner.nextLine());
+					deck.add(card);
+				}
+				Collections.shuffle(deck);
+				index = 0;
+				middleButton.setText(deck.get(index).getText());
+				cardButton.setText((index + 1) + "/" + deck.size());
+				choose.setText(fileChooser.getSelectedFile().getName());
+			} catch (IOException e) {
 				e.printStackTrace();
 			}
-			scanner = new Scanner(fileReader);
-			int numCards = scanner.nextInt();
-			scanner.nextLine();
-			deck = new ArrayList<>(numCards);
-			for (int x = 0; x < numCards; x++) {
-				Card card = new Card();
-				card.setFront(scanner.nextLine());
-				card.setBack(scanner.nextLine());
-				deck.add(card);
-			}
-			Collections.shuffle(deck);
 		}
-		index = 0;
-		middleButton.setText(deck.get(index).getText());
-		cardButton.setText((index + 1) + "/" + deck.size());
-		choose.setText(fileChooser.getSelectedFile().getName());
 	}
 
 	private void previousCard() {
