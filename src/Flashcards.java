@@ -15,9 +15,12 @@ public class Flashcards {
 		}
 		JButton create = new JButton("Create Card Set");
 		JButton load = new JButton("Load Card Set");
-		create.addActionListener(ae -> CreateCards.main(null));
+		create.addActionListener(ae -> {
+			frame.dispose();
+			CreateCards.main(null);
+		});
 		load.addActionListener(ae -> {
-			frame.setVisible(false);
+			frame.dispose();
 			ViewCards.main(null);
 		});
 		frame.add(create);

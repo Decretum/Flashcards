@@ -5,7 +5,6 @@ import java.io.*;
 
 public class CreateCards {
 
-	static PrintWriter writer;
 	JTextField[] textFields;
 	JTextField deckNameField;
 	int numCards;
@@ -13,7 +12,7 @@ public class CreateCards {
 	public CreateCards() {
 		JFrame frame = new JFrame("Flash Card Setup");
 		frame.setSize(300, 300);
-		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
 		numCards = Integer.parseInt(JOptionPane.showInputDialog(frame, "Number of cards:", "0"));
 
@@ -31,22 +30,23 @@ public class CreateCards {
 		}
 		JButton create = new JButton("Create!");
 		create.addActionListener(ae -> {
-			try {
-				writer = new PrintWriter(deckNameField.getText() + ".txt");
+			try (PrintWriter writer = new PrintWriter(deckNameField.getText() + ".txt")) {
+				writer.println(numCards);
+				for (JTextField jTextField : textFields) {
+					writer.println(jTextField.getText());
+				}
+				JOptionPane.showMessageDialog(scrollPane, "Successfully created " + deckNameField.getText() + ".txt");
 			} catch (IOException e) {
 				e.printStackTrace();
 			}
-			writer.println(numCards);
-			for (JTextField jTextField : textFields) {
-				writer.println(jTextField.getText());
-			}
-			writer.flush();
-			JOptionPane.showMessageDialog(scrollPane, "Successfully created " + deckNameField.getText() + ".txt");
 		});
 		panel.add(create);
-		JButton close = new JButton("Close");
-		close.addActionListener(ae -> System.exit(0));
-		panel.add(close);
+		JButton back = new JButton("Back");
+		back.addActionListener(ae -> {
+			frame.dispose();
+			Flashcards.main(null);
+		});
+		panel.add(back);
 		frame.add(scrollPane);
 		frame.setVisible(true);
 	}
