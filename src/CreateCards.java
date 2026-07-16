@@ -5,7 +5,6 @@ import java.io.*;
 
 public class CreateCards {
 
-	static PrintWriter writer;
 	JTextField[] textFields;
 	JTextField deckNameField;
 	int numCards;
@@ -13,9 +12,23 @@ public class CreateCards {
 	public CreateCards() {
 		JFrame frame = new JFrame("Flash Card Setup");
 		frame.setSize(300, 300);
-		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
-		numCards = Integer.parseInt(JOptionPane.showInputDialog(frame, "Number of cards:", "0"));
+		String input = JOptionPane.showInputDialog(frame, "Number of cards:", "0");
+		if (input == null) {
+			frame.dispose();
+			return;
+		}
+		try {
+			numCards = Integer.parseInt(input);
+			if (numCards < 0) {
+				throw new NumberFormatException();
+			}
+		} catch (NumberFormatException e) {
+			JOptionPane.showMessageDialog(frame, "Invalid number of cards. Setup will exit.", "Error", JOptionPane.ERROR_MESSAGE);
+			frame.dispose();
+			return;
+		}
 
 		JPanel panel = new JPanel(new GridLayout(numCards + 3, 2, 1, 1));
 		JScrollPane scrollPane = new JScrollPane(panel);
@@ -31,21 +44,25 @@ public class CreateCards {
 		}
 		JButton create = new JButton("Create!");
 		create.addActionListener(ae -> {
-			try {
-				writer = new PrintWriter(deckNameField.getText() + ".txt");
+			String deckName = deckNameField.getText().trim();
+			if (deckName.isEmpty()) {
+				JOptionPane.showMessageDialog(frame, "Please enter a valid Deck Name.", "Error", JOptionPane.ERROR_MESSAGE);
+				return;
+			}
+			try (PrintWriter writer = new PrintWriter(new File(deckName + ".txt"))) {
+				writer.println(numCards);
+				for (JTextField jTextField : textFields) {
+					writer.println(jTextField.getText());
+				}
+				JOptionPane.showMessageDialog(scrollPane, "Successfully created " + deckName + ".txt");
 			} catch (IOException e) {
+				JOptionPane.showMessageDialog(frame, "Error creating deck file: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
 				e.printStackTrace();
 			}
-			writer.println(numCards);
-			for (JTextField jTextField : textFields) {
-				writer.println(jTextField.getText());
-			}
-			writer.flush();
-			JOptionPane.showMessageDialog(scrollPane, "Successfully created " + deckNameField.getText() + ".txt");
 		});
 		panel.add(create);
 		JButton close = new JButton("Close");
-		close.addActionListener(ae -> System.exit(0));
+		close.addActionListener(ae -> frame.dispose());
 		panel.add(close);
 		frame.add(scrollPane);
 		frame.setVisible(true);
