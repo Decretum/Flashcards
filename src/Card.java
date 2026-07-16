@@ -47,6 +47,10 @@ public class Card {
 		return getText();
 	}
 
+	public void resetToFront() {
+		isFront = true;
+	}
+
 	public void display() {
 		// For testing the code, mostly
 		System.out.println(front);

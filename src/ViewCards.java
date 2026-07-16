@@ -1,7 +1,7 @@
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
-import java.awt.event.KeyListener;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,8 +18,6 @@ public class ViewCards {
 	JButton cardButton;
 	JButton choose;
 	List<Card> deck;
-	FileReader fileReader;
-	Scanner scanner;
 	int index = -1;
 
 	public ViewCards() {
@@ -51,38 +49,38 @@ public class ViewCards {
 		frame.add(choose, BorderLayout.NORTH);
 		frame.add(cardButton, BorderLayout.SOUTH);
 
-		KeyListener hotkeyListener = new KeyListener() {
-			@Override
-			public void keyTyped(KeyEvent e) {
-				// nope
-			}
+		// Use key bindings instead of a fragile KeyListener to make hotkeys reliable
+		InputMap inputMap = frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+		ActionMap actionMap = frame.getRootPane().getActionMap();
 
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "space_action");
+		actionMap.put("space_action", new AbstractAction() {
 			@Override
-			public void keyPressed(KeyEvent e) {
-				// nope
-			}
-
-			@Override
-			public void keyReleased(KeyEvent e) {
-				if (e.getKeyCode() == 32) {
-					// space
-					if (e.getSource() != middleButton) {
-						// Apparently pressing space on the middle button also triggers the "you clicked on the middle button" event
-						// So we don't want to flip twice in this case, as that does nothing.
-						flip();
-					}
-				} else if (e.getKeyCode() == 37) {
-					// left
-					previousCard();
-				} else if (e.getKeyCode() == 39) {
-					// right
-					nextCard();
+			public void actionPerformed(ActionEvent e) {
+				// Don't double flip if space is pressed while the middle button is focused
+				// (Swing naturally triggers focused buttons on space bar press).
+				Component focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+				if (focusOwner != middleButton) {
+					flip();
 				}
 			}
-		};
+		});
 
-		middleButton.addKeyListener(hotkeyListener);
-		cardButton.addKeyListener(hotkeyListener);
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0), "left_action");
+		actionMap.put("left_action", new AbstractAction() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				previousCard();
+			}
+		});
+
+		inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0), "right_action");
+		actionMap.put("right_action", new AbstractAction() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				nextCard();
+			}
+		});
 
 		frame.setVisible(true);
 	}
@@ -90,48 +88,68 @@ public class ViewCards {
 	private void chooseCardSet() {
 		int result = fileChooser.showOpenDialog(null);
 		if (result == JFileChooser.APPROVE_OPTION) {
-			try {
-				fileReader = new FileReader(fileChooser.getSelectedFile().getName());
-			} catch (FileNotFoundException e) {
+			File selectedFile = fileChooser.getSelectedFile();
+			try (FileReader fileReader = new FileReader(selectedFile);
+				 Scanner scanner = new Scanner(fileReader)) {
+
+				if (!scanner.hasNextInt()) {
+					JOptionPane.showMessageDialog(null, "Invalid deck file format. It must start with the number of cards.", "Error", JOptionPane.ERROR_MESSAGE);
+					return;
+				}
+				int numCards = scanner.nextInt();
+				if (scanner.hasNextLine()) {
+					scanner.nextLine();
+				}
+				deck = new ArrayList<>(numCards);
+				for (int x = 0; x < numCards; x++) {
+					if (!scanner.hasNextLine()) {
+						break;
+					}
+					String frontText = scanner.nextLine();
+					if (!scanner.hasNextLine()) {
+						break;
+					}
+					String backText = scanner.nextLine();
+					Card card = new Card(frontText, backText);
+					deck.add(card);
+				}
+				if (deck.isEmpty()) {
+					JOptionPane.showMessageDialog(null, "Deck is empty or invalid.", "Error", JOptionPane.ERROR_MESSAGE);
+					return;
+				}
+				Collections.shuffle(deck);
+				index = 0;
+				middleButton.setText(deck.get(index).getText());
+				cardButton.setText((index + 1) + "/" + deck.size());
+				choose.setText(selectedFile.getName());
+			} catch (IOException e) {
+				JOptionPane.showMessageDialog(null, "Error opening deck: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
 				e.printStackTrace();
 			}
-			scanner = new Scanner(fileReader);
-			int numCards = scanner.nextInt();
-			scanner.nextLine();
-			deck = new ArrayList<>(numCards);
-			for (int x = 0; x < numCards; x++) {
-				Card card = new Card();
-				card.setFront(scanner.nextLine());
-				card.setBack(scanner.nextLine());
-				deck.add(card);
-			}
-			Collections.shuffle(deck);
 		}
-		index = 0;
-		middleButton.setText(deck.get(index).getText());
-		cardButton.setText((index + 1) + "/" + deck.size());
-		choose.setText(fileChooser.getSelectedFile().getName());
 	}
 
 	private void previousCard() {
-		if (index != -1) {
+		if (deck != null && !deck.isEmpty() && index != -1) {
 			if (index == 0) {
 				index = deck.size() - 1;
 			} else {
 				index--;
 			}
+			deck.get(index).resetToFront();
 			middleButton.setText(deck.get(index).getText());
 			cardButton.setText((index + 1) + "/" + deck.size());
 		}
 	}
 
 	private void nextCard() {
-		if (index != -1) {
+		if (deck != null && !deck.isEmpty() && index != -1) {
 			if (index == deck.size() - 1) {
 				index = 0;
 			} else {
 				index++;
 			}
+			deck.get(index).resetToFront();
 			middleButton.setText(deck.get(index).getText());
 			cardButton.setText((index + 1) + "/" + deck.size());
 		}
